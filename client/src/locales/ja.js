@@ -6,6 +6,7 @@ export default {
     orders: '注文',
     finance: '財務',
     demandForecast: '需要予測',
+    restocking: '補充発注',
     companyName: '触媒コンポーネンツ',
     subtitle: '在庫管理システム'
   },
@@ -103,6 +104,20 @@ export default {
 
   // Orders
   orders: {
+    submittedOrders: {
+      title: '提出済み発注',
+      description: '補充発注タブから提出された発注',
+      empty: '提出済みの補充発注はまだありません。',
+      orderNumber: '発注番号',
+      submittedDate: '提出日',
+      items: '品目',
+      total: '合計',
+      leadTime: 'リードタイム',
+      expectedDelivery: '納品予定日',
+      status: 'ステータス',
+      statusSubmitted: '提出済み',
+      days: '{count}日'
+    },
     title: '注文',
     description: '顧客注文の表示と管理',
     allOrders: 'すべての注文',
@@ -185,6 +200,33 @@ export default {
       change: '変化',
       trend: 'トレンド',
       period: '期間'
+    }
+  },
+
+  // Restocking
+  restocking: {
+    title: '補充発注',
+    description: '予算を設定し、需要予測に基づく補充の推奨を確認します',
+    budget: '利用可能な予算',
+    plannedSpend: '予定支出',
+    remaining: '残額',
+    itemCount: '補充品目数',
+    recommendations: '推奨品目',
+    placeOrder: '発注する',
+    placing: '発注中...',
+    success: '発注 {orderNumber} を提出しました。',
+    viewOrders: '注文で確認',
+    emptyBudget: '予算を増やすと推奨が表示されます。',
+    submitError: '発注に失敗しました',
+    ofTarget: '/ {target}',
+    table: {
+      sku: 'SKU',
+      itemName: '品目名',
+      trend: '傾向',
+      quantity: '数量',
+      unitCost: '単価',
+      lineTotal: '小計',
+      leadTime: 'リードタイム'
     }
   },
 
