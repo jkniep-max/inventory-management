@@ -29,6 +29,46 @@
 
       <div class="card">
         <div class="card-header">
+          <div>
+            <h3 class="card-title">{{ t('orders.submittedOrders.title') }} ({{ restockingOrders.length }})</h3>
+            <p class="card-subtitle">{{ t('orders.submittedOrders.description') }}</p>
+          </div>
+        </div>
+        <div v-if="restockingOrders.length === 0" class="empty-state">
+          {{ t('orders.submittedOrders.empty') }}
+        </div>
+        <div v-else class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ t('orders.submittedOrders.orderNumber') }}</th>
+                <th>{{ t('orders.submittedOrders.submittedDate') }}</th>
+                <th>{{ t('orders.submittedOrders.items') }}</th>
+                <th>{{ t('orders.submittedOrders.total') }}</th>
+                <th>{{ t('orders.submittedOrders.leadTime') }}</th>
+                <th>{{ t('orders.submittedOrders.expectedDelivery') }}</th>
+                <th>{{ t('orders.submittedOrders.status') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="order in restockingOrders" :key="order.id">
+                <td><strong>{{ order.order_number }}</strong></td>
+                <td>{{ formatCalendarDate(order.submitted_date) }}</td>
+                <td>{{ t('orders.itemsCount', { count: order.items.length }) }}</td>
+                <td><strong>{{ formatCurrency(order.total_value, currentCurrency) }}</strong></td>
+                <td>{{ t('orders.submittedOrders.days', { count: order.lead_time_days }) }}</td>
+                <td>{{ formatCalendarDate(order.expected_delivery) }}</td>
+                <td>
+                  <span class="badge info">{{ t('orders.submittedOrders.statusSubmitted') }}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
           <h3 class="card-title">{{ t('orders.allOrders') }} ({{ orders.length }})</h3>
         </div>
         <div class="table-container">
@@ -83,6 +123,7 @@ import { ref, onMounted, watch, computed } from 'vue'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
 import { useI18n } from '../composables/useI18n'
+import { formatCurrency } from '../utils/currency'
 
 export default {
   name: 'Orders',
@@ -95,6 +136,7 @@ export default {
     const loading = ref(true)
     const error = ref(null)
     const orders = ref([])
+    const restockingOrders = ref([])
 
     // Use shared filters
     const {
@@ -109,7 +151,16 @@ export default {
       try {
         loading.value = true
         const filters = getCurrentFilters()
-        const fetchedOrders = await api.getOrders(filters)
+        // Restocking orders load in parallel. Their failure is caught here so it
+        // never rejects Promise.all and the main orders view keeps working.
+        const [fetchedOrders, fetchedRestocking] = await Promise.all([
+          api.getOrders(filters),
+          api.getRestockingOrders().catch(err => {
+            console.error('Failed to load restocking orders:', err)
+            return []
+          })
+        ])
+        restockingOrders.value = fetchedRestocking
 
         // Sort orders by order_date (earliest first)
         orders.value = fetchedOrders.sort((a, b) => {
@@ -153,6 +204,22 @@ export default {
       })
     }
 
+    // Restocking dates are plain 'YYYY-MM-DD'. new Date() would parse them as
+    // UTC midnight and can display the previous day in western time zones, so
+    // build a local date from the parts instead.
+    const formatCalendarDate = (dateString) => {
+      const [year, month, day] = String(dateString).split('-').map(Number)
+      const date = new Date(year, month - 1, day)
+      if (isNaN(date.getTime())) return dateString
+      const { currentLocale } = useI18n()
+      const locale = currentLocale.value === 'ja' ? 'ja-JP' : 'en-US'
+      return date.toLocaleDateString(locale, {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+      })
+    }
+
     onMounted(loadOrders)
 
     return {
@@ -160,6 +227,10 @@ export default {
       loading,
       error,
       orders,
+      restockingOrders,
+      currentCurrency,
+      formatCurrency,
+      formatCalendarDate,
       getOrdersByStatus,
       getOrderStatusClass,
       formatDate,
@@ -172,6 +243,19 @@ export default {
 </script>
 
 <style scoped>
+.card-subtitle {
+  margin-top: 0.25rem;
+  color: #64748b;
+  font-size: 0.875rem;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 2rem;
+  color: #64748b;
+  font-size: 0.938rem;
+}
+
 /* Fixed table layout to prevent column shifting */
 .orders-table {
   table-layout: fixed;
