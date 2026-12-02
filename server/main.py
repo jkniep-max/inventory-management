@@ -1,3 +1,4 @@
+import re
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
@@ -6,29 +7,25 @@ from mock_data import inventory_items, orders, demand_forecasts, backlog_items, 
 
 app = FastAPI(title="Factory Inventory Management System")
 
-# Quarter mapping for date filtering
-QUARTER_MAP = {
-    'Q1-2025': ['2025-01', '2025-02', '2025-03'],
-    'Q2-2025': ['2025-04', '2025-05', '2025-06'],
-    'Q3-2025': ['2025-07', '2025-08', '2025-09'],
-    'Q4-2025': ['2025-10', '2025-11', '2025-12']
-}
-
 def filter_by_month(items: list, month: Optional[str]) -> list:
     """Filter items by month/quarter based on order_date field"""
     if not month or month == 'all':
         return items
 
     if month.startswith('Q'):
-        # Handle quarters
-        if month in QUARTER_MAP:
-            months = QUARTER_MAP[month]
-            return [item for item in items if any(m in item.get('order_date', '') for m in months)]
-    else:
-        # Direct month match
-        return [item for item in items if month in item.get('order_date', '')]
+        # Parse "Q<n>-<yyyy>" into its three months rather than looking it up in
+        # a fixed table: a lookup only knew 2025, and any other quarter fell
+        # through to returning every item unfiltered (issue #3).
+        match = re.fullmatch(r'Q([1-4])-(\d{4})', month)
+        if not match:
+            # A malformed quarter matches nothing; never fall back to "no filter".
+            return []
+        quarter, year = int(match.group(1)), match.group(2)
+        months = [f"{year}-{m:02d}" for m in range(3 * quarter - 2, 3 * quarter + 1)]
+        return [item for item in items if any(m in item.get('order_date', '') for m in months)]
 
-    return items
+    # Direct month match
+    return [item for item in items if month in item.get('order_date', '')]
 
 def apply_filters(items: list, warehouse: Optional[str] = None, category: Optional[str] = None,
                  status: Optional[str] = None) -> list:
